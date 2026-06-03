@@ -1,0 +1,29 @@
+# This rule is not used by the project komposition itself.
+# It is provided to allow the cluster admin to help manage permissions for users.
+#
+# Grants read-only access to templates.komposition.io resources.
+# This role is intended for users who need visibility into these resources
+# without permissions to modify them. It is ideal for monitoring purposes and limited-access viewing.
+
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRole
+metadata:
+  name: compositiontemplate-viewer-role
+  labels:
+    app.kubernetes.io/name: komposition
+    app.kubernetes.io/managed-by: kustomize
+rules:
+  - resources:
+      - compositiontemplates
+    apiGroups:
+      - templates.komposition.io
+    verbs:
+      - get
+      - list
+      - watch
+  - resources:
+      - compositiontemplates/status
+    apiGroups:
+      - templates.komposition.io
+    verbs:
+      - get

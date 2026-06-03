@@ -1,0 +1,29 @@
+apiVersion: templates.komposition.io/v1alpha1
+kind: CompositionTemplate
+metadata:
+  name: compositiontemplate-sample
+  labels:
+    app.kubernetes.io/name: komposition
+    app.kubernetes.io/managed-by: kustomize
+spec:
+  resources:
+    - source:
+        version: "v1"
+        template: |
+          apiVersion: v1
+          kind: ConfigMap
+          metadata:
+            name: "{{ .Name }}-settings"
+          data:
+            template-kind: "{{ .TemplateKind }}"
+      engine: GoTemplate
+  crd:
+    spec:
+      names:
+        kind: AppSettings
+      validation:
+        openAPIV3Schema:
+          type: object
+          properties:
+            message:
+              type: string

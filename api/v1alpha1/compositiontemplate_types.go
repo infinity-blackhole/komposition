@@ -1,0 +1,148 @@
+/*
+Copyright 2026.
+
+Licensed under the Apache License, Version 2.0 (the "License");
+you may not use this file except in compliance with the License.
+You may obtain a copy of the License at
+
+    http://www.apache.org/licenses/LICENSE-2.0
+
+Unless required by applicable law or agreed to in writing, software
+distributed under the License is distributed on an "AS IS" BASIS,
+WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+See the License for the specific language governing permissions and
+limitations under the License.
+*/
+
+package v1alpha1
+
+import (
+	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
+	"k8s.io/apimachinery/pkg/runtime"
+)
+
+// CompositionTemplateSpec defines the desired state of CompositionTemplate.
+type CompositionTemplateSpec struct {
+	// CRD declares the kind and parameter schema associated with this template.
+	CRD CompositionTemplateCRD `json:"crd"`
+
+	// Resources contains Kubernetes manifest templates evaluated by the controller.
+	// +kubebuilder:validation:MinItems=1
+	Resources []CompositionTemplateResource `json:"resources"`
+}
+
+// CompositionTemplateCRD mirrors the Gatekeeper ConstraintTemplate CRD block.
+type CompositionTemplateCRD struct {
+	// Spec describes the generated template-facing kind.
+	Spec CompositionTemplateCRDSpec `json:"spec"`
+}
+
+// CompositionTemplateCRDSpec describes the template-facing resource shape.
+type CompositionTemplateCRDSpec struct {
+	// Names declares the Kubernetes kind represented by this template.
+	Names CompositionTemplateCRDNames `json:"names"`
+
+	// Validation declares the OpenAPI schema for parameters.
+	// +optional
+	Validation *CompositionTemplateValidation `json:"validation,omitempty"`
+}
+
+// CompositionTemplateCRDNames declares names for the template-facing kind.
+type CompositionTemplateCRDNames struct {
+	// Kind is the CamelCase kind represented by this template.
+	// +kubebuilder:validation:MinLength=1
+	Kind string `json:"kind"`
+}
+
+// CompositionTemplateValidation declares the parameter schema.
+type CompositionTemplateValidation struct {
+	// OpenAPIV3Schema is the schema for the parameters field.
+	// +optional
+	// +kubebuilder:pruning:PreserveUnknownFields
+	OpenAPIV3Schema runtime.RawExtension `json:"openAPIV3Schema,omitempty"`
+}
+
+// CompositionTemplateResource defines one rendered Kubernetes resource template.
+type CompositionTemplateResource struct {
+	// Engine identifies the template language.
+	// +kubebuilder:validation:MinLength=1
+	Engine string `json:"engine"`
+
+	// Source contains the template source for this code entry.
+	Source CompositionTemplateSource `json:"source"`
+}
+
+// CompositionTemplateSource contains source code for a template entry.
+type CompositionTemplateSource struct {
+	// Version identifies the source format version.
+	// +optional
+	Version string `json:"version,omitempty"`
+
+	// Template is a YAML or JSON Kubernetes manifest rendered with Go text/template.
+	// The template data includes Name, Namespace, Labels, Annotations, and TemplateKind.
+	// +kubebuilder:validation:MinLength=1
+	Template string `json:"template"`
+}
+
+// CompositionTemplateStatus defines the observed state of CompositionTemplate.
+type CompositionTemplateStatus struct {
+	// ObservedGeneration is the last generation reconciled by the controller.
+	// +optional
+	ObservedGeneration int64 `json:"observedGeneration,omitempty"`
+
+	// Resources records the rendered resources last applied by the controller.
+	// +optional
+	Resources []AppliedResource `json:"resources,omitempty"`
+
+	// Conditions describe the current reconciliation state.
+	// +optional
+	// +patchMergeKey=type
+	// +patchStrategy=merge
+	// +listType=map
+	// +listMapKey=type
+	Conditions []metav1.Condition `json:"conditions,omitempty" patchStrategy:"merge" patchMergeKey:"type" protobuf:"bytes,1,rep,name=conditions"`
+}
+
+// AppliedResource identifies a Kubernetes object applied from a template.
+type AppliedResource struct {
+	// Template is the resource template entry that produced this object.
+	Template string `json:"template"`
+
+	// APIVersion is the rendered object's API version.
+	APIVersion string `json:"apiVersion"`
+
+	// Kind is the rendered object's kind.
+	Kind string `json:"kind"`
+
+	// Namespace is the rendered object's namespace, when namespaced.
+	// +optional
+	Namespace string `json:"namespace,omitempty"`
+
+	// Name is the rendered object's name.
+	Name string `json:"name"`
+}
+
+// +kubebuilder:object:root=true
+// +kubebuilder:subresource:status
+
+// CompositionTemplate is the Schema for the compositiontemplates API.
+type CompositionTemplate struct {
+	metav1.TypeMeta   `json:",inline"`
+	metav1.ObjectMeta `json:"metadata,omitempty"`
+
+	Spec   CompositionTemplateSpec   `json:"spec,omitempty"`
+	Status CompositionTemplateStatus `json:"status,omitempty"`
+}
+
+// +kubebuilder:object:root=true
+
+// CompositionTemplateList contains a list of CompositionTemplate.
+type CompositionTemplateList struct {
+	metav1.TypeMeta `json:",inline"`
+	metav1.ListMeta `json:"metadata,omitempty"`
+	Items           []CompositionTemplate `json:"items"`
+}
+
+func init() {
+	SchemeBuilder.Register(&CompositionTemplate{}, &CompositionTemplateList{})
+}
