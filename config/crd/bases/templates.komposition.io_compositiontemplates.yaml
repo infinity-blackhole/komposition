@@ -1,9 +1,10 @@
+---
 apiVersion: apiextensions.k8s.io/v1
 kind: CustomResourceDefinition
 metadata:
-  name: compositiontemplates.templates.komposition.io
   annotations:
     controller-gen.kubebuilder.io/version: v0.17.2
+  name: compositiontemplates.templates.komposition.io
 spec:
   group: templates.komposition.io
   names:
@@ -13,259 +14,205 @@ spec:
     singular: compositiontemplate
   scope: Namespaced
   versions:
-    - name: v1alpha1
-      served: true
-      storage: true
-      subresources:
-        status: {}
-      schema:
-        openAPIV3Schema:
-          type: object
-          description:
-            CompositionTemplate is the Schema for the compositiontemplates API.
-          properties:
-            apiVersion:
-              type: string
-              description: |-
-                APIVersion defines the versioned schema of this representation of an object.
-                Servers should convert recognized schemas to the latest internal value, and
-                may reject unrecognized values.
-                More info: https://git.k8s.io/community/contributors/devel/sig-architecture/api-conventions.md#resources
-            kind:
-              type: string
-              description: |-
-                Kind is a string value representing the REST resource this object represents.
-                Servers may infer this from the endpoint the client submits requests to.
-                Cannot be updated.
-                In CamelCase.
-                More info: https://git.k8s.io/community/contributors/devel/sig-architecture/api-conventions.md#types-kinds
-            metadata:
-              type: object
-            spec:
-              type: object
-              description:
-                CompositionTemplateSpec defines the desired state of
-                CompositionTemplate.
-              required:
-                - crd
-                - targets
-              properties:
-                crd:
-                  type: object
-                  description:
-                    CRD declares the kind and parameter schema associated with
-                    this template.
-                  required:
-                    - spec
+  - name: v1alpha1
+    schema:
+      openAPIV3Schema:
+        description: CompositionTemplate is the Schema for the compositiontemplates
+          API.
+        properties:
+          apiVersion:
+            description: |-
+              APIVersion defines the versioned schema of this representation of an object.
+              Servers should convert recognized schemas to the latest internal value, and
+              may reject unrecognized values.
+              More info: https://git.k8s.io/community/contributors/devel/sig-architecture/api-conventions.md#resources
+            type: string
+          kind:
+            description: |-
+              Kind is a string value representing the REST resource this object represents.
+              Servers may infer this from the endpoint the client submits requests to.
+              Cannot be updated.
+              In CamelCase.
+              More info: https://git.k8s.io/community/contributors/devel/sig-architecture/api-conventions.md#types-kinds
+            type: string
+          metadata:
+            type: object
+          spec:
+            description: CompositionTemplateSpec defines the desired state of CompositionTemplate.
+            properties:
+              crd:
+                description: CRD declares the kind and parameter schema associated
+                  with this template.
+                properties:
+                  spec:
+                    description: Spec describes the generated template-facing kind.
+                    properties:
+                      names:
+                        description: Names declares the Kubernetes kind represented
+                          by this template.
+                        properties:
+                          kind:
+                            description: Kind is the CamelCase kind represented by
+                              this template.
+                            minLength: 1
+                            type: string
+                        required:
+                        - kind
+                        type: object
+                      validation:
+                        description: Validation declares the OpenAPI schema for parameters.
+                        properties:
+                          openAPIV3Schema:
+                            description: OpenAPIV3Schema is the schema for the parameters
+                              field.
+                            type: object
+                            x-kubernetes-preserve-unknown-fields: true
+                        type: object
+                    required:
+                    - names
+                    type: object
+                required:
+                - spec
+                type: object
+              resources:
+                description: Resources contains Kubernetes manifest templates evaluated
+                  by the controller.
+                items:
+                  description: CompositionTemplateResource defines one rendered Kubernetes
+                    resource template.
                   properties:
-                    spec:
-                      type: object
-                      description:
-                        Spec describes the generated template-facing kind.
-                      required:
-                        - names
+                    engine:
+                      description: Engine identifies the template language.
+                      minLength: 1
+                      type: string
+                    source:
+                      description: Source contains the template source for this code
+                        entry.
                       properties:
-                        names:
-                          type: object
-                          description:
-                            Names declares the Kubernetes kind represented by
-                            this template.
-                          required:
-                            - kind
-                          properties:
-                            kind:
-                              type: string
-                              description:
-                                Kind is the CamelCase kind represented by this
-                                template.
-                              minLength: 1
-                        validation:
-                          type: object
-                          description:
-                            Validation declares the OpenAPI schema for
-                            parameters.
-                          properties:
-                            openAPIV3Schema:
-                              type: object
-                              description:
-                                OpenAPIV3Schema is the schema for the parameters
-                                field.
-                              x-kubernetes-preserve-unknown-fields: true
-                parameters:
-                  description:
-                    Parameters are values exposed to resource templates under
-                    .Parameters.
-                  x-kubernetes-preserve-unknown-fields: true
-                targets:
-                  type: array
-                  description:
-                    Targets contains the template code evaluated by the
-                    controller.
-                  minItems: 1
-                  items:
-                    type: object
-                    description:
-                      CompositionTemplateTarget defines a controller target for
-                      template code.
-                    required:
-                      - code
-                      - target
-                    properties:
-                      code:
-                        type: array
-                        description:
-                          Code contains Go template source entries for this
-                          target.
-                        minItems: 1
-                        items:
-                          type: object
-                          description:
-                            CompositionTemplateCode defines one executable
-                            template entry.
-                          required:
-                            - engine
-                            - source
-                          properties:
-                            source:
-                              type: object
-                              description:
-                                Source contains the template source for this
-                                code entry.
-                              required:
-                                - template
-                              properties:
-                                version:
-                                  type: string
-                                  description:
-                                    Version identifies the source format
-                                    version.
-                                template:
-                                  type: string
-                                  description: |-
-                                    Template is a YAML or JSON Kubernetes manifest rendered with Go text/template.
-                                    The template data includes Name, Namespace, Labels, Annotations, TemplateKind, and Parameters.
-                                  minLength: 1
-                            engine:
-                              type: string
-                              description:
-                                Engine identifies the template language.
-                              minLength: 1
-                      target:
-                        type: string
-                        description:
-                          Target identifies the runtime target for this template
-                          code.
-                        minLength: 1
-            status:
-              type: object
-              description:
-                CompositionTemplateStatus defines the observed state of
-                CompositionTemplate.
-              properties:
-                resources:
-                  type: array
-                  description:
-                    Resources records the rendered resources last applied by the
-                    controller.
-                  items:
-                    type: object
-                    description:
-                      AppliedResource identifies a Kubernetes object applied
-                      from a template.
-                    required:
-                      - apiVersion
-                      - kind
-                      - name
+                        template:
+                          description: |-
+                            Template is a YAML or JSON Kubernetes manifest rendered with Go text/template.
+                            The template data includes Name, Namespace, Labels, Annotations, and TemplateKind.
+                          minLength: 1
+                          type: string
+                        version:
+                          description: Version identifies the source format version.
+                          type: string
+                      required:
                       - template
-                    properties:
-                      apiVersion:
-                        type: string
-                        description:
-                          APIVersion is the rendered object's API version.
-                      kind:
-                        type: string
-                        description: Kind is the rendered object's kind.
-                      name:
-                        type: string
-                        description: Name is the rendered object's name.
-                      namespace:
-                        type: string
-                        description:
-                          Namespace is the rendered object's namespace, when
-                          namespaced.
-                      template:
-                        type: string
-                        description:
-                          Template is the target code entry that produced this
-                          object.
-                observedGeneration:
-                  type: integer
-                  description:
-                    ObservedGeneration is the last generation reconciled by the
-                    controller.
-                  format: int64
-                conditions:
-                  type: array
-                  description:
-                    Conditions describe the current reconciliation state.
-                  x-kubernetes-list-type: map
-                  x-kubernetes-list-map-keys:
-                    - type
-                  items:
-                    type: object
-                    description:
-                      Condition contains details for one aspect of the current
-                      state of this API Resource.
-                    required:
-                      - lastTransitionTime
-                      - message
-                      - reason
-                      - status
-                      - type
-                    properties:
-                      type:
-                        type: string
-                        description:
-                          type of condition in CamelCase or in
-                          foo.example.com/CamelCase.
-                        maxLength: 316
-                        pattern: ^([a-z0-9]([-a-z0-9]*[a-z0-9])?(\.[a-z0-9]([-a-z0-9]*[a-z0-9])?)*/)?(([A-Za-z0-9][-A-Za-z0-9_.]*)?[A-Za-z0-9])$
-                      lastTransitionTime:
-                        type: string
-                        description: |-
-                          lastTransitionTime is the last time the condition transitioned from one status to another.
-                          This should be when the underlying condition changed.  If that is not known, then using the time when the API field changed is acceptable.
-                        format: date-time
-                      message:
-                        type: string
-                        description: |-
-                          message is a human readable message indicating details about the transition.
-                          This may be an empty string.
-                        maxLength: 32768
-                      observedGeneration:
-                        type: integer
-                        description: |-
-                          observedGeneration represents the .metadata.generation that the condition was set based upon.
-                          For instance, if .metadata.generation is currently 12, but the .status.conditions[x].observedGeneration is 9, the condition is out of date
-                          with respect to the current state of the instance.
-                        format: int64
-                        minimum: 0
-                      reason:
-                        type: string
-                        description: |-
-                          reason contains a programmatic identifier indicating the reason for the condition's last transition.
-                          Producers of specific condition types may define expected values and meanings for this field,
-                          and whether the values are considered a guaranteed API.
-                          The value should be a CamelCase string.
-                          This field may not be empty.
-                        maxLength: 1024
-                        minLength: 1
-                        pattern: ^[A-Za-z]([A-Za-z0-9_,:]*[A-Za-z0-9_])?$
-                      status:
-                        type: string
-                        description:
-                          status of the condition, one of True, False, Unknown.
-                        enum:
-                          - "True"
-                          - "False"
-                          - Unknown
+                      type: object
+                  required:
+                  - engine
+                  - source
+                  type: object
+                minItems: 1
+                type: array
+            required:
+            - crd
+            - resources
+            type: object
+          status:
+            description: CompositionTemplateStatus defines the observed state of CompositionTemplate.
+            properties:
+              conditions:
+                description: Conditions describe the current reconciliation state.
+                items:
+                  description: Condition contains details for one aspect of the current
+                    state of this API Resource.
+                  properties:
+                    lastTransitionTime:
+                      description: |-
+                        lastTransitionTime is the last time the condition transitioned from one status to another.
+                        This should be when the underlying condition changed.  If that is not known, then using the time when the API field changed is acceptable.
+                      format: date-time
+                      type: string
+                    message:
+                      description: |-
+                        message is a human readable message indicating details about the transition.
+                        This may be an empty string.
+                      maxLength: 32768
+                      type: string
+                    observedGeneration:
+                      description: |-
+                        observedGeneration represents the .metadata.generation that the condition was set based upon.
+                        For instance, if .metadata.generation is currently 12, but the .status.conditions[x].observedGeneration is 9, the condition is out of date
+                        with respect to the current state of the instance.
+                      format: int64
+                      minimum: 0
+                      type: integer
+                    reason:
+                      description: |-
+                        reason contains a programmatic identifier indicating the reason for the condition's last transition.
+                        Producers of specific condition types may define expected values and meanings for this field,
+                        and whether the values are considered a guaranteed API.
+                        The value should be a CamelCase string.
+                        This field may not be empty.
+                      maxLength: 1024
+                      minLength: 1
+                      pattern: ^[A-Za-z]([A-Za-z0-9_,:]*[A-Za-z0-9_])?$
+                      type: string
+                    status:
+                      description: status of the condition, one of True, False, Unknown.
+                      enum:
+                      - "True"
+                      - "False"
+                      - Unknown
+                      type: string
+                    type:
+                      description: type of condition in CamelCase or in foo.example.com/CamelCase.
+                      maxLength: 316
+                      pattern: ^([a-z0-9]([-a-z0-9]*[a-z0-9])?(\.[a-z0-9]([-a-z0-9]*[a-z0-9])?)*/)?(([A-Za-z0-9][-A-Za-z0-9_.]*)?[A-Za-z0-9])$
+                      type: string
+                  required:
+                  - lastTransitionTime
+                  - message
+                  - reason
+                  - status
+                  - type
+                  type: object
+                type: array
+                x-kubernetes-list-map-keys:
+                - type
+                x-kubernetes-list-type: map
+              observedGeneration:
+                description: ObservedGeneration is the last generation reconciled
+                  by the controller.
+                format: int64
+                type: integer
+              resources:
+                description: Resources records the rendered resources last applied
+                  by the controller.
+                items:
+                  description: AppliedResource identifies a Kubernetes object applied
+                    from a template.
+                  properties:
+                    apiVersion:
+                      description: APIVersion is the rendered object's API version.
+                      type: string
+                    kind:
+                      description: Kind is the rendered object's kind.
+                      type: string
+                    name:
+                      description: Name is the rendered object's name.
+                      type: string
+                    namespace:
+                      description: Namespace is the rendered object's namespace, when
+                        namespaced.
+                      type: string
+                    template:
+                      description: Template is the resource template entry that produced
+                        this object.
+                      type: string
+                  required:
+                  - apiVersion
+                  - kind
+                  - name
+                  - template
+                  type: object
+                type: array
+            type: object
+        type: object
+    served: true
+    storage: true
+    subresources:
+      status: {}
