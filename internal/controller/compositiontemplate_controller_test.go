@@ -27,12 +27,14 @@ import (
 	apimeta "k8s.io/apimachinery/pkg/api/meta"
 	"k8s.io/apimachinery/pkg/runtime"
 	"k8s.io/apimachinery/pkg/types"
+	"k8s.io/client-go/rest"
 	"sigs.k8s.io/controller-runtime/pkg/client/apiutil"
 	"sigs.k8s.io/controller-runtime/pkg/reconcile"
 
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 
 	templatesv1alpha1 "github.com/infinity-blackhole/komposition/api/v1alpha1"
+	"github.com/infinity-blackhole/komposition/internal/engine"
 )
 
 var _ = Describe("CompositionTemplate Controller", func() {
@@ -124,13 +126,20 @@ data:
 
 		It("should render and apply the configured resources", func() {
 			By("Reconciling the created resource")
-			restMapper, err := apiutil.NewDynamicRESTMapper(cfg, nil)
+			httpClient, err := rest.HTTPClientFor(cfg)
+			Expect(err).NotTo(HaveOccurred())
+			restMapper, err := apiutil.NewDynamicRESTMapper(cfg, httpClient)
 			Expect(err).NotTo(HaveOccurred())
 
 			controllerReconciler := &CompositionTemplateReconciler{
 				Client:     k8sClient,
 				Scheme:     k8sClient.Scheme(),
 				RESTMapper: restMapper,
+				Engines: engine.NewRegistry(
+					engine.GoTemplate{},
+					engine.CUE{},
+					engine.Jsonnet{},
+				),
 			}
 
 			_, err = controllerReconciler.Reconcile(ctx, reconcile.Request{
