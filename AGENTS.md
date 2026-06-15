@@ -37,10 +37,9 @@ PROJECT                       # Kubebuilder project config
 
 ## Commit Style
 
-- Conventional commits: `feat`, `fix`, `chore`, `refactor`, `docs`, `ci`, `perf`
-- Imperative mood, no trailing periods
+- Plain-text capitalized title, no conventional-commit prefix
 - Body wrapped at 80 columns
-- GPG-sign all commits (ed25519 key: `F702AA3827B641B52D6C3469522B3C77D81A6366`)
+- GPG-sign all commits
 
 ## Stack
 
@@ -92,8 +91,8 @@ Engines are selected per-resource via `spec.resources[].engine`:
 | Engine | Status | Package |
 |--------|--------|---------|
 | GoTemplate | ✅ Implemented | `text/template` |
-| CUE | 🟡 Planned | `cuelang.org/go` |
-| Jsonnet | 🟡 Planned | `github.com/google/go-jsonnet` |
+| CUE | ✅ Implemented | `cuelang.org/go` |
+| Jsonnet | ✅ Implemented | `github.com/google/go-jsonnet` |
 
 ## CRD Group
 
