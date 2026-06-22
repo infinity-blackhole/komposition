@@ -62,6 +62,33 @@ spec:
                       validation:
                         description: Validation declares the OpenAPI schema for parameters.
                         properties:
+                          cel:
+                            description: |-
+                              CEL expressions that validate the template parameters.
+                              Each expression is evaluated against the parameters.
+                              If any expression fails, the CompositionTemplate is rejected.
+                            items:
+                              description: CompositionTemplateCEL defines a CEL validation
+                                expression.
+                              properties:
+                                expression:
+                                  description: |-
+                                    Expression is the CEL expression to evaluate.
+                                    Must return a boolean. The expression has access to:
+                                      - `params`: the template parameters (map<string, dynamic>)
+                                  minLength: 1
+                                  type: string
+                                message:
+                                  description: Message is the error message returned
+                                    when the expression fails.
+                                  type: string
+                              required:
+                              - expression
+                              type: object
+                            type: array
+                            x-kubernetes-list-map-keys:
+                            - expression
+                            x-kubernetes-list-type: map
                           openAPIV3Schema:
                             description: OpenAPIV3Schema is the schema for the parameters
                               field.

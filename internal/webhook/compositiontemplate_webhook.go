@@ -21,6 +21,7 @@ import (
 	"fmt"
 	"strings"
 
+	"github.com/google/cel-go/cel"
 	"k8s.io/apimachinery/pkg/runtime"
 	ctrl "sigs.k8s.io/controller-runtime"
 	"sigs.k8s.io/controller-runtime/pkg/client"
@@ -117,6 +118,71 @@ func (w *CompositionTemplateWebhook) validate(ct *templatesv1alpha1.CompositionT
 		}
 		if builtInKinds[kind] {
 			errs = append(errs, fmt.Sprintf("spec.crd.spec.names.kind %q conflicts with a Kubernetes built-in kind", kind))
+		}
+	}
+
+	// Validate CEL expressions compile and have correct structure.
+	if ct.Spec.CRD.Spec.Validation != nil {
+		if celErrs := w.validateCEL(ct.Spec.CRD.Spec.Validation.CEL); len(celErrs) > 0 {
+			errs = append(errs, celErrs...)
+		}
+	}
+
+	return errs
+}
+
+func (w *CompositionTemplateWebhook) validateCEL(celRules []templatesv1alpha1.CompositionTemplateCEL) []string {
+	var errs []string
+
+	env, err := cel.NewEnv(
+		cel.Variable("params", cel.DynType),
+	)
+	if err != nil {
+		return []string{"failed to create CEL environment: " + err.Error()}
+	}
+
+	for i, rule := range celRules {
+		if rule.Expression == "" {
+			errs = append(errs, fmt.Sprintf("spec.crd.spec.validation.cel[%d].expression must not be empty", i))
+			continue
+		}
+
+		ast, issues := env.Compile(rule.Expression)
+		if issues != nil && issues.Err() != nil {
+			errs = append(errs, fmt.Sprintf(
+				"spec.crd.spec.validation.cel[%d].expression: invalid CEL: %v",
+				i, issues.Err(),
+			))
+			continue
+		}
+
+		// Verify the expression returns a bool.
+		if ast.OutputType() != cel.BoolType {
+			errs = append(errs, fmt.Sprintf(
+				"spec.crd.spec.validation.cel[%d].expression: must return bool, got %v",
+				i, ast.OutputType(),
+			))
+			continue
+		}
+
+		program, err := env.Program(ast)
+		if err != nil {
+			errs = append(errs, fmt.Sprintf(
+				"spec.crd.spec.validation.cel[%d].expression: failed to create program: %v",
+				i, err,
+			))
+			continue
+		}
+
+		// Evaluate with empty params to catch any immediate errors.
+		_, _, err = program.Eval(map[string]any{
+			"params": map[string]any{},
+		})
+		if err != nil && !strings.Contains(err.Error(), "no such key") {
+			errs = append(errs, fmt.Sprintf(
+				"spec.crd.spec.validation.cel[%d].expression: evaluation error: %v",
+				i, err,
+			))
 		}
 	}
 

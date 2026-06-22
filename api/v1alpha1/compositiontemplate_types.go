@@ -60,6 +60,27 @@ type CompositionTemplateValidation struct {
 	// +optional
 	// +kubebuilder:pruning:PreserveUnknownFields
 	OpenAPIV3Schema runtime.RawExtension `json:"openAPIV3Schema,omitempty"`
+
+	// CEL expressions that validate the template parameters.
+	// Each expression is evaluated against the parameters.
+	// If any expression fails, the CompositionTemplate is rejected.
+	// +optional
+	// +listType=map
+	// +listMapKey=expression
+	CEL []CompositionTemplateCEL `json:"cel,omitempty"`
+}
+
+// CompositionTemplateCEL defines a CEL validation expression.
+type CompositionTemplateCEL struct {
+	// Expression is the CEL expression to evaluate.
+	// Must return a boolean. The expression has access to:
+	//   - `params`: the template parameters (map<string, dynamic>)
+	// +kubebuilder:validation:MinLength=1
+	Expression string `json:"expression"`
+
+	// Message is the error message returned when the expression fails.
+	// +optional
+	Message string `json:"message,omitempty"`
 }
 
 // CompositionTemplateResource defines one rendered Kubernetes resource template.
