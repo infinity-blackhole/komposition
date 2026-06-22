@@ -1,0 +1,52 @@
+# Default values for komposition.
+
+replicaCount: 1
+
+image:
+  repository: komposition
+  tag: "latest"
+  pullPolicy: IfNotPresent
+
+# Manager configuration
+manager:
+  metrics:
+    bindAddress: ":8443"
+    secure: true
+  health:
+    bindAddress: ":8081"
+  leaderElection:
+    enabled: false
+
+# CRDs
+crds:
+  # Install CRDs as part of the Helm install
+  install: true
+  # Keep CRDs on uninstall
+  keep: true
+
+# RBAC
+rbac:
+  create: true
+
+# Webhooks
+webhook:
+  enabled: true
+  # failurePolicy: Fail or Ignore
+  failurePolicy: Fail
+
+# Logging
+logging:
+  level: info
+  format: json
+
+resources:
+  limits:
+    cpu: 500m
+    memory: 256Mi
+  requests:
+    cpu: 100m
+    memory: 128Mi
+
+nodeSelector: {}
+tolerations: []
+affinity: {}

@@ -1,0 +1,179 @@
+{{- if .Values.crds.install }}
+apiVersion: apiextensions.k8s.io/v1
+kind: CustomResourceDefinition
+metadata:
+  name: compositiontemplates.templates.komposition.io
+  labels:
+    {{- include "komposition.labels" . | nindent 4 }}
+  annotations:
+    helm.sh/resource-policy: {{ if .Values.crds.keep }}keep{{ else }}delete{{ end }}
+    controller-gen.kubebuilder.io/version: v0.17.2
+spec:
+  group: templates.komposition.io
+  names:
+    kind: CompositionTemplate
+    listKind: CompositionTemplateList
+    plural: compositiontemplates
+    singular: compositiontemplate
+  scope: Namespaced
+  versions:
+  - name: v1alpha1
+    served: true
+    storage: true
+    subresources:
+      status: {}
+    schema:
+      openAPIV3Schema:
+        description: CompositionTemplate is the Schema for the compositiontemplates API.
+        type: object
+        properties:
+          apiVersion:
+            type: string
+            description: APIVersion defines the versioned schema.
+          kind:
+            type: string
+            description: Kind is a string value representing the REST resource.
+          metadata:
+            type: object
+          spec:
+            description: CompositionTemplateSpec defines the desired state of CompositionTemplate.
+            type: object
+            required:
+              - crd
+              - resources
+            properties:
+              crd:
+                description: CRD declares the kind and parameter schema associated with this template.
+                type: object
+                required:
+                  - spec
+                properties:
+                  spec:
+                    description: Spec describes the generated template-facing kind.
+                    type: object
+                    required:
+                      - names
+                    properties:
+                      names:
+                        description: Names declares the Kubernetes kind represented by this template.
+                        type: object
+                        required:
+                          - kind
+                        properties:
+                          kind:
+                            description: Kind is the CamelCase kind represented by this template.
+                            type: string
+                            minLength: 1
+                      validation:
+                        description: Validation declares the OpenAPI schema for parameters.
+                        type: object
+                        properties:
+                          openAPIV3Schema:
+                            description: OpenAPIV3Schema is the schema for the parameters field.
+                            type: object
+                            x-kubernetes-preserve-unknown-fields: true
+              resources:
+                description: Resources contains Kubernetes manifest templates evaluated by the controller.
+                type: array
+                minItems: 1
+                items:
+                  description: CompositionTemplateResource defines one rendered Kubernetes resource template.
+                  type: object
+                  required:
+                    - engine
+                    - source
+                  properties:
+                    engine:
+                      description: Engine identifies the template language.
+                      type: string
+                      minLength: 1
+                    source:
+                      description: Source contains the template source for this code entry.
+                      type: object
+                      required:
+                        - template
+                      properties:
+                        version:
+                          description: Version identifies the source format version.
+                          type: string
+                        template:
+                          description: Template is a YAML or JSON Kubernetes manifest rendered with template engines.
+                          type: string
+                          minLength: 1
+          status:
+            description: CompositionTemplateStatus defines the observed state of CompositionTemplate.
+            type: object
+            properties:
+              observedGeneration:
+                description: ObservedGeneration is the last generation reconciled by the controller.
+                type: integer
+                format: int64
+              resources:
+                description: Resources records the rendered resources last applied by the controller.
+                type: array
+                items:
+                  description: AppliedResource identifies a Kubernetes object applied from a template.
+                  type: object
+                  required:
+                    - apiVersion
+                    - kind
+                    - name
+                    - template
+                  properties:
+                    template:
+                      description: Template is the resource template entry that produced this object.
+                      type: string
+                    apiVersion:
+                      description: APIVersion is the rendered object's API version.
+                      type: string
+                    kind:
+                      description: Kind is the rendered object's kind.
+                      type: string
+                    namespace:
+                      description: Namespace is the rendered object's namespace, when namespaced.
+                      type: string
+                    name:
+                      description: Name is the rendered object's name.
+                      type: string
+              conditions:
+                description: Conditions describe the current reconciliation state.
+                type: array
+                x-kubernetes-list-map-keys:
+                  - type
+                x-kubernetes-list-type: map
+                items:
+                  description: Condition contains details for one aspect of the current state.
+                  type: object
+                  required:
+                    - lastTransitionTime
+                    - message
+                    - reason
+                    - status
+                    - type
+                  properties:
+                    lastTransitionTime:
+                      format: date-time
+                      type: string
+                    message:
+                      maxLength: 32768
+                      type: string
+                    observedGeneration:
+                      format: int64
+                      minimum: 0
+                      type: integer
+                    reason:
+                      maxLength: 1024
+                      minLength: 1
+                      pattern: ^[A-Za-z]([A-Za-z0-9_,:]*[A-Za-z0-9_])?$
+                      type: string
+                    status:
+                      enum:
+                        - "True"
+                        - "False"
+                        - Unknown
+                      type: string
+                    type:
+                      maxLength: 316
+                      pattern: ^([a-z0-9]([-a-z0-9]*[a-z0-9])?(\.[a-z0-9]([-a-z0-9]*[a-z0-9])?)*/)?(([A-Za-z0-9][-A-Za-z0-9_.]*)?[A-Za-z0-9])$
+                      type: string
+{{- end }}

@@ -1,0 +1,18 @@
+apiVersion: v2
+name: komposition
+description: Kubernetes operator for applying templated groups of Kubernetes resources
+type: application
+version: 0.1.0
+appVersion: "0.1.0"
+keywords:
+  - kubernetes
+  - operator
+  - templates
+  - crd
+home: https://github.com/infinity-blackhole/komposition
+sources:
+  - https://github.com/infinity-blackhole/komposition
+maintainers:
+  - name: Shikanime Studio
+  - name: Operator 11O
+    email: operator-11o@shikanime.studio
