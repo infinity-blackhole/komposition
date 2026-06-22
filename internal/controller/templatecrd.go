@@ -35,13 +35,32 @@ import (
 const TemplateGroup = "komposition.io"
 
 // crdNameForKind converts a CamelCase kind to a lowercase plural CRD name.
-// e.g. "AppSettings" -> "appsettings.komposition.io"
+// e.g. "Database" -> "databases.komposition.io", "Category" -> "categories.komposition.io"
 func crdNameForKind(kind string) string {
 	lower := strings.ToLower(kind)
-	if strings.HasSuffix(lower, "s") {
-		return lower + "." + TemplateGroup
+	plural := pluralize(lower)
+	return plural + "." + TemplateGroup
+}
+
+// pluralize returns the lowercase plural of a word.
+func pluralize(word string) string {
+	if strings.HasSuffix(word, "s") {
+		return word
 	}
-	return lower + "s." + TemplateGroup
+	// Words ending in "y" preceded by a consonant → "ies"
+	if strings.HasSuffix(word, "y") && len(word) > 1 {
+		before := word[len(word)-2]
+		if !strings.ContainsRune("aeiou", rune(before)) {
+			return word[:len(word)-1] + "ies"
+		}
+	}
+	// Words ending in "ch", "sh", "ss", "x", "z" → "es"
+	if strings.HasSuffix(word, "ch") || strings.HasSuffix(word, "sh") ||
+		strings.HasSuffix(word, "ss") || strings.HasSuffix(word, "x") ||
+		strings.HasSuffix(word, "z") {
+		return word + "es"
+	}
+	return word + "s"
 }
 
 // templateCRDName returns the CRD name for a CompositionTemplate's template-facing kind.
@@ -175,7 +194,7 @@ func (r *CompositionTemplateReconciler) ensureTemplateCRD(
 		return fmt.Errorf("get template CRD %q: %w", crdName, err)
 	}
 
-	// Update existing CRD with template labels.
+	// Update existing CRD: reconcile labels, annotations, schema, and versions.
 	if crd.Labels == nil {
 		crd.Labels = make(map[string]string)
 	}
@@ -186,11 +205,70 @@ func (r *CompositionTemplateReconciler) ensureTemplateCRD(
 	}
 	crd.Annotations["komposition.io/template-namespace"] = ct.Namespace
 
-	if err := r.Update(ctx, crd); err != nil {
-		return fmt.Errorf("update template CRD %q: %w", crdName, err)
+	// Reconcile the schema for the storage version.
+	desiredSchema := &apiextensionsv1.CustomResourceValidation{
+		OpenAPIV3Schema: &apiextensionsv1.JSONSchemaProps{
+			Type:                   "object",
+			XPreserveUnknownFields: boolPtr(true),
+			Properties:             properties,
+		},
+	}
+
+	updated := false
+	for i := range crd.Spec.Versions {
+		if crd.Spec.Versions[i].Storage {
+			if !schemasEqual(crd.Spec.Versions[i].Schema, desiredSchema) {
+				crd.Spec.Versions[i].Schema = desiredSchema
+				updated = true
+			}
+		}
+	}
+	// If no storage version found, set one.
+	if len(crd.Spec.Versions) > 0 && !updated {
+		hasStorage := false
+		for i := range crd.Spec.Versions {
+			if crd.Spec.Versions[i].Storage {
+				hasStorage = true
+				break
+			}
+		}
+		if !hasStorage {
+			crd.Spec.Versions[0].Storage = true
+			crd.Spec.Versions[0].Schema = desiredSchema
+			updated = true
+		}
+	}
+
+	if updated {
+		if err := r.Update(ctx, crd); err != nil {
+			return fmt.Errorf("update template CRD %q: %w", crdName, err)
+		}
 	}
 
 	return nil
+}
+
+// schemasEqual performs a shallow comparison of two CRD validation schemas.
+func schemasEqual(a, b *apiextensionsv1.CustomResourceValidation) bool {
+	if a == nil && b == nil {
+		return true
+	}
+	if a == nil || b == nil {
+		return false
+	}
+	if a.OpenAPIV3Schema == nil && b.OpenAPIV3Schema == nil {
+		return true
+	}
+	if a.OpenAPIV3Schema == nil || b.OpenAPIV3Schema == nil {
+		return false
+	}
+	// Compare the raw JSON of the schemas for a deep-ish check.
+	aJSON, aErr := json.Marshal(a.OpenAPIV3Schema.Properties)
+	bJSON, bErr := json.Marshal(b.OpenAPIV3Schema.Properties)
+	if aErr != nil || bErr != nil {
+		return false
+	}
+	return string(aJSON) == string(bJSON)
 }
 
 // findTemplateForGVK finds the CompositionTemplate that matches a template-facing GVK.

@@ -299,3 +299,4 @@ $RECYCLE.BIN/
 
 .pre-commit-config.yaml
 __debug_bin*
+bin/

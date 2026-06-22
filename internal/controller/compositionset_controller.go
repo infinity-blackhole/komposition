@@ -56,6 +56,15 @@ func (r *CompositionSetReconciler) Reconcile(
 	}
 
 	if !compositionSet.DeletionTimestamp.IsZero() {
+		// Update status one final time to reflect deletion.
+		compositionSet.Status.Conditions = updateSetCondition(
+			compositionSet.Status.Conditions,
+			compositionSet.Generation,
+			nil,
+		)
+		_ = r.Status().Update(ctx, compositionSet)
+		// Child CompositionTemplates are garbage-collected automatically
+		// via owner references set during creation.
 		return ctrl.Result{}, nil
 	}
 

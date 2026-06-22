@@ -1,0 +1,46 @@
+apiVersion: monitoring.coreos.com/v1
+kind: PrometheusRule
+metadata:
+  name: komposition
+  namespace: system
+spec:
+  groups:
+    - name: komposition.rules
+      rules:
+        - alert: KompositionReconcileErrors
+          expr: |
+            sum(rate(komposition_reconcile_errors_total[5m])) by (template_name, namespace) > 0.1
+          for: 10m
+          labels:
+            severity: warning
+          annotations:
+            summary: "Komposition reconcile errors detected"
+            description: >
+              CompositionTemplate {{ $labels.template_name }} in namespace
+              {{ $labels.namespace }} has been experiencing reconcile errors
+              for more than 10 minutes.
+
+        - alert: KompositionHighReconcileLatency
+          expr: |
+            histogram_quantile(0.95,
+              sum(rate(komposition_reconcile_duration_seconds_bucket[5m])) by (le)
+            ) > 5
+          for: 10m
+          labels:
+            severity: warning
+          annotations:
+            summary: "Komposition high reconcile latency"
+            description: >
+              95th percentile reconcile latency has exceeded 5 seconds
+              for more than 10 minutes.
+
+        - alert: KompositionControllerDown
+          expr: |
+            up{job="komposition-controller-manager"} == 0
+          for: 5m
+          labels:
+            severity: critical
+          annotations:
+            summary: "Komposition controller is down"
+            description: >
+              The komposition controller manager has been down for more than 5 minutes.
