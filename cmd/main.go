@@ -39,6 +39,7 @@ import (
 	"sigs.k8s.io/controller-runtime/pkg/webhook"
 
 	templatesv1alpha1 "github.com/infinity-blackhole/komposition/api/v1alpha1"
+	templatesv1beta1 "github.com/infinity-blackhole/komposition/api/v1beta1"
 	"github.com/infinity-blackhole/komposition/internal/controller"
 	"github.com/infinity-blackhole/komposition/internal/engine"
 	kompositionwebhook "github.com/infinity-blackhole/komposition/internal/webhook"
@@ -54,6 +55,7 @@ func init() {
 	utilruntime.Must(clientgoscheme.AddToScheme(scheme))
 	utilruntime.Must(apiextensionsv1.AddToScheme(scheme))
 	utilruntime.Must(templatesv1alpha1.AddToScheme(scheme))
+	utilruntime.Must(templatesv1beta1.AddToScheme(scheme))
 	// +kubebuilder:scaffold:scheme
 }
 
