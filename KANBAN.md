@@ -30,11 +30,7 @@ Helm or GitOps. Gatekeeper-inspired CRD shape with pluggable template engines
 
 | ID | Task | Notes |
 |----|------|-------|
-| R-01 | Add template-facing CRD generation | Auto-generate CRDs for the kinds declared in `spec.crd.spec.names.kind` |
-| R-02 | Add validation webhook | Validate CompositionTemplate on create/update. Reject invalid schemas before reconcile |
-| R-03 | Add conversion webhook | Support v1alpha1 → v1beta1 migration path |
-| R-04 | Helm chart for distribution | `kubebuilder edit --plugins=helm/v1-alpha` |
-| R-05 | Multi-engine e2e tests | Test each engine with real resources in rancher-desktop |
+| R-01 | Add conversion webhook | Support v1alpha1 → v1beta1 migration path |
 | R-06 | Metrics: reconcile success/failure counters | Extend beyond default controller-runtime metrics |
 | R-07 | Add Composition status subresource with detailed per-resource status | Currently only tracks applied resources list |
 | R-08 | Garbage collection for orphaned resources | When template removes a resource, GC it from the cluster |
@@ -74,6 +70,9 @@ Helm or GitOps. Gatekeeper-inspired CRD shape with pluggable template engines
 | D-15 | Pluggable engine registry | `engine.Registry` with `Get(name)` interface |
 | D-16 | CRD schema consistency | Confirmed `resources` field consistent across types/CRD/controller |
 | D-17 | Initial rancher-desktop deployment | Smoke test passed: GoTemplate → ConfigMap |
+| D-18 | Template-facing CRD generation | Controller creates CRDs from `spec.crd` (e.g. `databases.komposition.io`) |
+| D-19 | Validation webhook | Validates kind, engine, resources, schema size, built-in kind conflicts |
+| D-20 | Helm chart | Chart.yaml, values.yaml, CRD, RBAC, deployment templates |
 
 ---
 
