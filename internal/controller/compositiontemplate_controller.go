@@ -22,7 +22,6 @@ import (
 	"fmt"
 	"io"
 	"strings"
-	"text/template"
 
 	apimeta "k8s.io/apimachinery/pkg/api/meta"
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
@@ -35,10 +34,7 @@ import (
 	"sigs.k8s.io/controller-runtime/pkg/log"
 
 	templatesv1alpha1 "github.com/infinity-blackhole/komposition/api/v1alpha1"
-)
-
-const (
-	goTemplateEngine = "GoTemplate"
+	"github.com/infinity-blackhole/komposition/internal/engine"
 )
 
 // CompositionTemplateReconciler reconciles a CompositionTemplate object
@@ -46,6 +42,7 @@ type CompositionTemplateReconciler struct {
 	client.Client
 	Scheme     *runtime.Scheme
 	RESTMapper apimeta.RESTMapper
+	Engines    *engine.Registry
 }
 
 // +kubebuilder:rbac:groups=templates.komposition.io,resources=compositiontemplates,verbs=get;list;watch;create;update;patch;delete
@@ -99,6 +96,14 @@ func (r *CompositionTemplateReconciler) Reconcile(
 func (r *CompositionTemplateReconciler) SetupWithManager(mgr ctrl.Manager) error {
 	r.RESTMapper = mgr.GetRESTMapper()
 
+	if r.Engines == nil {
+		r.Engines = engine.NewRegistry(
+			engine.GoTemplate{},
+			engine.CUE{},
+			engine.Jsonnet{},
+		)
+	}
+
 	return ctrl.NewControllerManagedBy(mgr).
 		For(&templatesv1alpha1.CompositionTemplate{}).
 		Named("compositiontemplate").
@@ -129,7 +134,7 @@ func (r *CompositionTemplateReconciler) renderResources(
 		return nil, fmt.Errorf("spec.resources must contain at least one template")
 	}
 
-	data := templateData{
+	data := engine.TemplateData{
 		Name:         compositionTemplate.Name,
 		Namespace:    compositionTemplate.Namespace,
 		Labels:       compositionTemplate.Labels,
@@ -141,28 +146,17 @@ func (r *CompositionTemplateReconciler) renderResources(
 	for resourceIndex, resourceTemplate := range compositionTemplate.Spec.Resources {
 		templateName := templateEntryName(resourceIndex)
 
-		if !strings.EqualFold(resourceTemplate.Engine, goTemplateEngine) {
-			return nil, fmt.Errorf(
-				"spec.resources[%d].engine %q is not supported; expected %q",
-				resourceIndex,
-				resourceTemplate.Engine,
-				goTemplateEngine,
-			)
-		}
-
-		parsedTemplate, err := template.New(templateName).
-			Option("missingkey=error").
-			Parse(resourceTemplate.Source.Template)
+		eng, err := r.Engines.Get(resourceTemplate.Engine)
 		if err != nil {
-			return nil, fmt.Errorf("parse resource template %q: %w", templateName, err)
+			return nil, fmt.Errorf("spec.resources[%d]: %w", resourceIndex, err)
 		}
 
-		var rendered strings.Builder
-		if err := parsedTemplate.Execute(&rendered, data); err != nil {
+		rendered, err := eng.Render(resourceTemplate.Source.Template, data)
+		if err != nil {
 			return nil, fmt.Errorf("render resource template %q: %w", templateName, err)
 		}
 
-		objects, err := decodeObjects(rendered.String())
+		objects, err := decodeObjects(rendered)
 		if err != nil {
 			return nil, fmt.Errorf("decode resource template %q: %w", templateName, err)
 		}
