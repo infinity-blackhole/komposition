@@ -1,4 +1,5 @@
 ## Append samples of your project ##
 resources:
   - templates_v1alpha1_compositiontemplate.yaml
+  - templates_v1alpha1_compositionset.yaml
   # +kubebuilder:scaffold:manifestskustomizesamples

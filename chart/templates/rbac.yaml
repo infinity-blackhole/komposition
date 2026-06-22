@@ -22,6 +22,7 @@ rules:
   - templates.komposition.io
   resources:
   - compositiontemplates
+  - compositionsets
   verbs:
   - create
   - delete
@@ -34,12 +35,14 @@ rules:
   - templates.komposition.io
   resources:
   - compositiontemplates/finalizers
+  - compositionsets/finalizers
   verbs:
   - update
 - apiGroups:
   - templates.komposition.io
   resources:
   - compositiontemplates/status
+  - compositionsets/status
   verbs:
   - get
   - patch

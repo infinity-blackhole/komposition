@@ -71,7 +71,10 @@ func (r *CompositionTemplateReconciler) Reconcile(
 	startTime := time.Now()
 
 	if err := r.ensureTemplateCRD(ctx, compositionTemplate); err != nil {
-		logger.Error(err, "failed to ensure template-facing CRD")
+		logger.Error(err, "failed to ensure template-facing CRD",
+			"template", compositionTemplate.Name,
+			"namespace", compositionTemplate.Namespace,
+		)
 		metrics.ReconcileErrors.WithLabelValues("crd", compositionTemplate.Name).Inc()
 		metrics.ReconcileDuration.WithLabelValues("error").Observe(time.Since(startTime).Seconds())
 		metrics.ReconcileTotal.WithLabelValues("error", compositionTemplate.Name, compositionTemplate.Namespace).Inc()
@@ -80,7 +83,10 @@ func (r *CompositionTemplateReconciler) Reconcile(
 
 	resources, err := r.renderResources(compositionTemplate)
 	if err != nil {
-		logger.Error(err, "failed to render composition template")
+		logger.Error(err, "failed to render composition template",
+			"template", compositionTemplate.Name,
+			"namespace", compositionTemplate.Namespace,
+		)
 		metrics.ReconcileErrors.WithLabelValues("render", compositionTemplate.Name).Inc()
 		metrics.ReconcileDuration.WithLabelValues("error").Observe(time.Since(startTime).Seconds())
 		metrics.ReconcileTotal.WithLabelValues("error", compositionTemplate.Name, compositionTemplate.Namespace).Inc()
@@ -89,7 +95,10 @@ func (r *CompositionTemplateReconciler) Reconcile(
 
 	apperResources, err := r.applyResources(ctx, compositionTemplate, resources)
 	if err != nil {
-		logger.Error(err, "failed to apply rendered resources")
+		logger.Error(err, "failed to apply rendered resources",
+			"template", compositionTemplate.Name,
+			"namespace", compositionTemplate.Namespace,
+		)
 		metrics.ReconcileErrors.WithLabelValues("apply", compositionTemplate.Name).Inc()
 		metrics.ReconcileDuration.WithLabelValues("error").Observe(time.Since(startTime).Seconds())
 		metrics.ReconcileTotal.WithLabelValues("error", compositionTemplate.Name, compositionTemplate.Namespace).Inc()

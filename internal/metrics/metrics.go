@@ -61,15 +61,6 @@ var (
 		},
 		[]string{"template_name", "namespace"},
 	)
-
-	// TotalTemplates tracks the number of CompositionTemplates in the cluster.
-	TotalTemplates = prometheus.NewGaugeVec(
-		prometheus.GaugeOpts{
-			Name: "komposition_templates_managed_total",
-			Help: "Total number of CompositionTemplates managed per namespace.",
-		},
-		[]string{"namespace"},
-	)
 )
 
 func init() {
@@ -78,6 +69,5 @@ func init() {
 		ReconcileDuration,
 		ReconcileErrors,
 		ResourcesAppliedTotal,
-		TotalTemplates,
 	)
 }

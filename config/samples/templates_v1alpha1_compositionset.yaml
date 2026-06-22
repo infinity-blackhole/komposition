@@ -1,0 +1,43 @@
+apiVersion: templates.komposition.io/v1alpha1
+kind: CompositionSet
+metadata:
+  name: example-set
+  namespace: default
+spec:
+  templates:
+  - name: web-app
+    crd:
+      spec:
+        names:
+          kind: WebApp
+    resources:
+    - engine: gotemplate
+      source:
+        template: |
+          apiVersion: v1
+          kind: ConfigMap
+          metadata:
+            name: {{ .Name }}-config
+            namespace: {{ .Namespace }}
+          data:
+            kind: "{{ .TemplateKind }}"
+  - name: api-service
+    crd:
+      spec:
+        names:
+          kind: ApiService
+    resources:
+    - engine: gotemplate
+      source:
+        template: |
+          apiVersion: v1
+          kind: Service
+          metadata:
+            name: {{ .Name }}-svc
+            namespace: {{ .Namespace }}
+          spec:
+            selector:
+              app: {{ .Name }}
+            ports:
+            - port: 80
+              targetPort: 8080

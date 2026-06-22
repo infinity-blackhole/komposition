@@ -244,6 +244,7 @@ func main() {
 		Metrics:                metricsServerOptions,
 		WebhookServer:          webhookServer,
 		HealthProbeBindAddress: probeAddr,
+		PprofBindAddress:       "",
 		LeaderElection:         enableLeaderElection,
 		LeaderElectionID:       "6db6a35b.komposition.io",
 		// LeaderElectionReleaseOnCancel defines if the leader should step down voluntarily
