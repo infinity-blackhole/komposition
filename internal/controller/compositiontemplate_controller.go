@@ -65,6 +65,11 @@ func (r *CompositionTemplateReconciler) Reconcile(
 		return ctrl.Result{}, nil
 	}
 
+	if err := r.ensureTemplateCRD(ctx, compositionTemplate); err != nil {
+		logger.Error(err, "failed to ensure template-facing CRD")
+		return ctrl.Result{}, r.updateStatus(ctx, compositionTemplate, nil, err)
+	}
+
 	resources, err := r.renderResources(compositionTemplate)
 	if err != nil {
 		logger.Error(err, "failed to render composition template")
