@@ -161,3 +161,49 @@ func TestRegistry(t *testing.T) {
 		t.Fatal("expected error for unknown engine, got nil")
 	}
 }
+
+func TestRegistry_GetCaseInsensitive(t *testing.T) {
+	r := NewRegistry(GoTemplate{}, CUE{}, Jsonnet{})
+
+	tests := []struct {
+		name     string
+		input    string
+		wantErr  bool
+		wantName string
+	}{
+		// Exact matches.
+		{name: "exact GoTemplate", input: "GoTemplate", wantName: "GoTemplate"},
+		{name: "exact CUE", input: "CUE", wantName: "CUE"},
+		{name: "exact Jsonnet", input: "Jsonnet", wantName: "Jsonnet"},
+		// Case-insensitive matches.
+		{name: "lowercase gotemplate", input: "gotemplate", wantName: "GoTemplate"},
+		{name: "uppercase GOTEMPLATE", input: "GOTEMPLATE", wantName: "GoTemplate"},
+		{name: "mixed Gotemplate", input: "Gotemplate", wantName: "GoTemplate"},
+		{name: "lowercase cue", input: "cue", wantName: "CUE"},
+		{name: "uppercase CUE", input: "CUE", wantName: "CUE"},
+		{name: "lowercase jsonnet", input: "jsonnet", wantName: "Jsonnet"},
+		{name: "uppercase JSONNET", input: "JSONNET", wantName: "Jsonnet"},
+		{name: "mixed JsonNet", input: "JsonNet", wantName: "Jsonnet"},
+		// Unknown engine.
+		{name: "unknown engine", input: "UnknownEngine", wantErr: true},
+		{name: "empty string", input: "", wantErr: true},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			eng, err := r.Get(tt.input)
+			if tt.wantErr {
+				if err == nil {
+					t.Fatalf("expected error for input %q, got nil", tt.input)
+				}
+				return
+			}
+			if err != nil {
+				t.Fatalf("unexpected error for input %q: %v", tt.input, err)
+			}
+			if eng.Name() != tt.wantName {
+				t.Errorf("expected engine name %q, got %q", tt.wantName, eng.Name())
+			}
+		})
+	}
+}

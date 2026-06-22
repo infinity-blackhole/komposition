@@ -44,8 +44,11 @@ func crdNameForKind(kind string) string {
 
 // pluralize returns the lowercase plural of a word.
 func pluralize(word string) string {
-	if strings.HasSuffix(word, "s") {
-		return word
+	// Words ending in "ch", "sh", "ss", "x", "z" → "es"
+	if strings.HasSuffix(word, "ch") || strings.HasSuffix(word, "sh") ||
+		strings.HasSuffix(word, "ss") || strings.HasSuffix(word, "x") ||
+		strings.HasSuffix(word, "z") {
+		return word + "es"
 	}
 	// Words ending in "y" preceded by a consonant → "ies"
 	if strings.HasSuffix(word, "y") && len(word) > 1 {
@@ -54,11 +57,9 @@ func pluralize(word string) string {
 			return word[:len(word)-1] + "ies"
 		}
 	}
-	// Words ending in "ch", "sh", "ss", "x", "z" → "es"
-	if strings.HasSuffix(word, "ch") || strings.HasSuffix(word, "sh") ||
-		strings.HasSuffix(word, "ss") || strings.HasSuffix(word, "x") ||
-		strings.HasSuffix(word, "z") {
-		return word + "es"
+	// If the word already ends in "s" (but not "ss" which was handled above), don't double it.
+	if strings.HasSuffix(word, "s") {
+		return word
 	}
 	return word + "s"
 }
