@@ -3,6 +3,7 @@
 # It should be run by config/default
 resources:
   - bases/templates.komposition.io_compositiontemplates.yaml
+  - bases/templates.komposition.io_compositionsets.yaml
   # +kubebuilder:scaffold:crdkustomizeresource
 patches:
 

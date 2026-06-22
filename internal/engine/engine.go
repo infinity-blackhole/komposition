@@ -18,6 +18,7 @@ package engine
 
 import (
 	"fmt"
+	"strings"
 )
 
 // TemplateData is the data available to all template engines.
@@ -51,15 +52,21 @@ func NewRegistry(engines ...Engine) *Registry {
 	return r
 }
 
-// Get returns the engine by name, or an error if not found.
+// Get returns the engine by name (case-insensitive), or an error if not found.
 func (r *Registry) Get(name string) (Engine, error) {
-	e, ok := r.engines[name]
-	if !ok {
-		names := make([]string, 0, len(r.engines))
-		for n := range r.engines {
-			names = append(names, n)
-		}
-		return nil, fmt.Errorf("unsupported template engine %q; available: %v", name, names)
+	// Try exact match first.
+	if e, ok := r.engines[name]; ok {
+		return e, nil
 	}
-	return e, nil
+	// Fall back to case-insensitive match.
+	for n, e := range r.engines {
+		if strings.EqualFold(n, name) {
+			return e, nil
+		}
+	}
+	names := make([]string, 0, len(r.engines))
+	for n := range r.engines {
+		names = append(names, n)
+	}
+	return nil, fmt.Errorf("unsupported template engine %q; available: %v", name, names)
 }

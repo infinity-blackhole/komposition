@@ -193,6 +193,7 @@ func updateSetCondition(
 	observedGeneration int64,
 	err error,
 ) []metav1.Condition {
+	now := metav1.Now()
 	if err == nil {
 		return setCondition(conditions, metav1.Condition{
 			Type:               "Ready",
@@ -200,6 +201,7 @@ func updateSetCondition(
 			ObservedGeneration: observedGeneration,
 			Reason:             "TemplatesCreated",
 			Message:            "All CompositionTemplate resources created successfully.",
+			LastTransitionTime: now,
 		})
 	}
 
@@ -209,6 +211,7 @@ func updateSetCondition(
 		ObservedGeneration: observedGeneration,
 		Reason:             "ReconcileFailed",
 		Message:            err.Error(),
+		LastTransitionTime: now,
 	})
 }
 

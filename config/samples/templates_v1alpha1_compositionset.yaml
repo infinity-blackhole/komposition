@@ -11,7 +11,7 @@ spec:
         names:
           kind: WebApp
     resources:
-    - engine: gotemplate
+    - engine: GoTemplate
       source:
         template: |
           apiVersion: v1
@@ -27,7 +27,7 @@ spec:
         names:
           kind: ApiService
     resources:
-    - engine: gotemplate
+    - engine: GoTemplate
       source:
         template: |
           apiVersion: v1

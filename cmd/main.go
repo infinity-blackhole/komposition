@@ -280,13 +280,20 @@ func main() {
 		os.Exit(1)
 	}
 
-	if err = (&kompositionwebhook.CompositionTemplateWebhook{
-		Client:  mgr.GetClient(),
-		Scheme:  mgr.GetScheme(),
-		Engines: engine.NewRegistry(engine.GoTemplate{}, engine.CUE{}, engine.Jsonnet{}),
-	}).SetupWithManager(mgr); err != nil {
-		setupLog.Error(err, "unable to create webhook", "webhook", "CompositionTemplate")
-		os.Exit(1)
+	// Only register the webhook when a cert path is provided.
+	// Without certs, the webhook server cannot start.
+	// Use --webhook-cert-path to enable (e.g. with cert-manager).
+	if len(webhookCertPath) > 0 {
+		if err = (&kompositionwebhook.CompositionTemplateWebhook{
+			Client:  mgr.GetClient(),
+			Scheme:  mgr.GetScheme(),
+			Engines: engine.NewRegistry(engine.GoTemplate{}, engine.CUE{}, engine.Jsonnet{}),
+		}).SetupWithManager(mgr); err != nil {
+			setupLog.Error(err, "unable to create webhook", "webhook", "CompositionTemplate")
+			os.Exit(1)
+		}
+	} else {
+		setupLog.Info("Webhook disabled (no --webhook-cert-path); enable with cert-manager or provide certs")
 	}
 	// +kubebuilder:scaffold:builder
 
