@@ -19,6 +19,7 @@ rules:
 - apiGroups:
   - templates.komposition.io
   resources:
+  - compositionsets
   - compositiontemplates
   verbs:
   - create
@@ -31,12 +32,14 @@ rules:
 - apiGroups:
   - templates.komposition.io
   resources:
+  - compositionsets/finalizers
   - compositiontemplates/finalizers
   verbs:
   - update
 - apiGroups:
   - templates.komposition.io
   resources:
+  - compositionsets/status
   - compositiontemplates/status
   verbs:
   - get

@@ -271,6 +271,14 @@ func main() {
 		os.Exit(1)
 	}
 
+	if err = (&controller.CompositionSetReconciler{
+		Client: mgr.GetClient(),
+		Scheme: mgr.GetScheme(),
+	}).SetupWithManager(mgr); err != nil {
+		setupLog.Error(err, "unable to create controller", "controller", "CompositionSet")
+		os.Exit(1)
+	}
+
 	if err = (&kompositionwebhook.CompositionTemplateWebhook{
 		Client:  mgr.GetClient(),
 		Scheme:  mgr.GetScheme(),
