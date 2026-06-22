@@ -40,6 +40,8 @@ import (
 
 	templatesv1alpha1 "github.com/infinity-blackhole/komposition/api/v1alpha1"
 	"github.com/infinity-blackhole/komposition/internal/controller"
+	"github.com/infinity-blackhole/komposition/internal/engine"
+	kompositionwebhook "github.com/infinity-blackhole/komposition/internal/webhook"
 	// +kubebuilder:scaffold:imports
 )
 
@@ -264,6 +266,15 @@ func main() {
 		Scheme: mgr.GetScheme(),
 	}).SetupWithManager(mgr); err != nil {
 		setupLog.Error(err, "unable to create controller", "controller", "CompositionTemplate")
+		os.Exit(1)
+	}
+
+	if err = (&kompositionwebhook.CompositionTemplateWebhook{
+		Client:  mgr.GetClient(),
+		Scheme:  mgr.GetScheme(),
+		Engines: engine.NewRegistry(engine.GoTemplate{}, engine.CUE{}, engine.Jsonnet{}),
+	}).SetupWithManager(mgr); err != nil {
+		setupLog.Error(err, "unable to create webhook", "webhook", "CompositionTemplate")
 		os.Exit(1)
 	}
 	// +kubebuilder:scaffold:builder
