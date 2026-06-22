@@ -20,8 +20,10 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"hash/fnv"
 	"io"
 	"strings"
+	"time"
 
 	apimeta "k8s.io/apimachinery/pkg/api/meta"
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
@@ -35,6 +37,7 @@ import (
 
 	templatesv1alpha1 "github.com/infinity-blackhole/komposition/api/v1alpha1"
 	"github.com/infinity-blackhole/komposition/internal/engine"
+	"github.com/infinity-blackhole/komposition/internal/metrics"
 )
 
 // CompositionTemplateReconciler reconciles a CompositionTemplate object
@@ -65,32 +68,39 @@ func (r *CompositionTemplateReconciler) Reconcile(
 		return ctrl.Result{}, nil
 	}
 
+	startTime := time.Now()
+
 	if err := r.ensureTemplateCRD(ctx, compositionTemplate); err != nil {
 		logger.Error(err, "failed to ensure template-facing CRD")
+		metrics.ReconcileErrors.WithLabelValues("crd", compositionTemplate.Name).Inc()
 		return ctrl.Result{}, r.updateStatus(ctx, compositionTemplate, nil, err)
 	}
 
 	resources, err := r.renderResources(compositionTemplate)
 	if err != nil {
 		logger.Error(err, "failed to render composition template")
+		metrics.ReconcileErrors.WithLabelValues("render", compositionTemplate.Name).Inc()
 		return ctrl.Result{}, r.updateStatus(ctx, compositionTemplate, nil, err)
 	}
 
-	applied := make([]templatesv1alpha1.AppliedResource, 0, len(resources))
-	for _, resource := range resources {
-		appliedResource, err := r.applyResource(ctx, compositionTemplate, resource)
-		if err != nil {
-			logger.Error(err, "failed to apply rendered resource",
-				"apiVersion", resource.object.GetAPIVersion(),
-				"kind", resource.object.GetKind(),
-				"namespace", resource.object.GetNamespace(),
-				"name", resource.object.GetName())
-			return ctrl.Result{}, r.updateStatus(ctx, compositionTemplate, applied, err)
-		}
-		applied = append(applied, appliedResource)
+	apperResources, err := r.applyResources(ctx, compositionTemplate, resources)
+	if err != nil {
+		logger.Error(err, "failed to apply rendered resources")
+		metrics.ReconcileErrors.WithLabelValues("apply", compositionTemplate.Name).Inc()
+		return ctrl.Result{}, r.updateStatus(ctx, compositionTemplate, nil, err)
 	}
 
-	if err := r.updateStatus(ctx, compositionTemplate, applied, nil); err != nil {
+	duration := time.Since(startTime).Seconds()
+	metrics.ReconcileDuration.WithLabelValues("success").Observe(duration)
+	metrics.ReconcileTotal.WithLabelValues("success", compositionTemplate.Name, compositionTemplate.Namespace).Inc()
+	metrics.ResourcesAppliedTotal.WithLabelValues(compositionTemplate.Name, compositionTemplate.Namespace).Observe(float64(len(apperResources)))
+
+	// Garbage collect orphaned resources (previously applied but no longer in the template).
+	if err := r.garbageCollectOrphans(ctx, compositionTemplate, apperResources); err != nil {
+		logger.Error(err, "failed to garbage collect orphaned resources")
+	}
+
+	if err := r.updateStatus(ctx, compositionTemplate, apperResources, nil); err != nil {
 		return ctrl.Result{}, err
 	}
 
@@ -234,23 +244,18 @@ func (r *CompositionTemplateReconciler) applyResource(
 		if object.GetNamespace() == "" {
 			object.SetNamespace(compositionTemplate.Namespace)
 		}
-		if object.GetNamespace() != compositionTemplate.Namespace {
-			return templatesv1alpha1.AppliedResource{}, fmt.Errorf(
-				"rendered %s %q targets namespace %q, but CompositionTemplate is in namespace %q",
-				object.GroupVersionKind().String(),
-				object.GetName(),
-				object.GetNamespace(),
-				compositionTemplate.Namespace,
-			)
-		}
 
-		if err := ctrl.SetControllerReference(compositionTemplate, object, r.Scheme); err != nil {
-			return templatesv1alpha1.AppliedResource{}, fmt.Errorf(
-				"set owner reference on %s %q: %w",
-				object.GroupVersionKind().String(),
-				object.GetName(),
-				err,
-			)
+		// Owner references cannot cross namespaces. Only set the owner reference
+		// when the resource is in the same namespace as the CompositionTemplate.
+		if object.GetNamespace() == compositionTemplate.Namespace {
+			if err := ctrl.SetControllerReference(compositionTemplate, object, r.Scheme); err != nil {
+				return templatesv1alpha1.AppliedResource{}, fmt.Errorf(
+					"set owner reference on %s %q: %w",
+					object.GroupVersionKind().String(),
+					object.GetName(),
+					err,
+				)
+			}
 		}
 	} else if object.GetNamespace() != "" {
 		return templatesv1alpha1.AppliedResource{}, fmt.Errorf(
@@ -276,7 +281,42 @@ func (r *CompositionTemplateReconciler) applyResource(
 		Kind:       object.GetKind(),
 		Namespace:  object.GetNamespace(),
 		Name:       object.GetName(),
+		UID:        string(object.GetUID()),
+		ResourceApplied: templatesv1alpha1.ResourceApplied{
+			Condition:       templatesv1alpha1.ResourceConditionReady,
+			LastAppliedTime: metav1.Now(),
+			LastAppliedHash: hashString(resource.templateName),
+		},
 	}, nil
+}
+
+func hashString(s string) string {
+	h := fnv.New32a()
+	h.Write([]byte(s))
+	return fmt.Sprintf("%08x", h.Sum32())
+}
+
+func (r *CompositionTemplateReconciler) applyResources(
+	ctx context.Context,
+	compositionTemplate *templatesv1alpha1.CompositionTemplate,
+	resources []renderedResource,
+) ([]templatesv1alpha1.AppliedResource, error) {
+	applied := make([]templatesv1alpha1.AppliedResource, 0, len(resources))
+	for _, resource := range resources {
+		appliedResource, err := r.applyResource(ctx, compositionTemplate, resource)
+		if err != nil {
+			log.FromContext(ctx).Error(err, "failed to apply rendered resource",
+				"apiVersion", resource.object.GetAPIVersion(),
+				"kind", resource.object.GetKind(),
+				"namespace", resource.object.GetNamespace(),
+				"name", resource.object.GetName())
+			return nil, fmt.Errorf("apply resource %s %q: %w",
+				resource.object.GroupVersionKind().String(),
+				resource.object.GetName(), err)
+		}
+		applied = append(applied, appliedResource)
+	}
+	return applied, nil
 }
 
 func (r *CompositionTemplateReconciler) isNamespaced(gvk schema.GroupVersionKind) (bool, error) {
@@ -290,6 +330,70 @@ func (r *CompositionTemplateReconciler) isNamespaced(gvk schema.GroupVersionKind
 	}
 
 	return mapping.Scope.Name() == apimeta.RESTScopeNameNamespace, nil
+}
+
+// garbageCollectOrphans deletes resources that were previously applied but
+// are no longer in the current rendered resource set.
+func (r *CompositionTemplateReconciler) garbageCollectOrphans(
+	ctx context.Context,
+	compositionTemplate *templatesv1alpha1.CompositionTemplate,
+	currentResources []templatesv1alpha1.AppliedResource,
+) error {
+	// Build a set of currently applied resource keys (apiVersion/kind/namespace/name).
+	currentSet := make(map[string]struct{}, len(currentResources))
+	for _, res := range currentResources {
+		key := fmt.Sprintf("%s/%s/%s/%s", res.APIVersion, res.Kind, res.Namespace, res.Name)
+		currentSet[key] = struct{}{}
+	}
+
+	// Check previously applied resources from the status.
+	for _, prev := range compositionTemplate.Status.Resources {
+		key := fmt.Sprintf("%s/%s/%s/%s", prev.APIVersion, prev.Kind, prev.Namespace, prev.Name)
+		if _, ok := currentSet[key]; ok {
+			continue
+		}
+
+		// This resource was previously applied but is no longer in the template.
+		gvk := schema.GroupVersionKind{
+			Group:   prev.APIVersion,
+			Version: prev.APIVersion,
+			Kind:    prev.Kind,
+		}
+		// Parse group and version from apiVersion string.
+		if idx := strings.Index(prev.APIVersion, "/"); idx != -1 {
+			gvk.Group = prev.APIVersion[:idx]
+			gvk.Version = prev.APIVersion[idx+1:]
+		} else {
+			gvk.Group = ""
+			gvk.Version = prev.APIVersion
+		}
+
+		obj := &unstructured.Unstructured{}
+		obj.SetGroupVersionKind(gvk)
+		obj.SetName(prev.Name)
+		if prev.Namespace != "" {
+			obj.SetNamespace(prev.Namespace)
+		}
+
+		if err := r.Delete(ctx, obj); err != nil {
+			if client.IgnoreNotFound(err) != nil {
+				log.FromContext(ctx).Error(err, "failed to delete orphaned resource",
+					"apiVersion", prev.APIVersion,
+					"kind", prev.Kind,
+					"namespace", prev.Namespace,
+					"name", prev.Name)
+				metrics.ReconcileErrors.WithLabelValues("gc_delete", compositionTemplate.Name).Inc()
+			}
+		} else {
+			log.FromContext(ctx).Info("deleted orphaned resource",
+				"apiVersion", prev.APIVersion,
+				"kind", prev.Kind,
+				"namespace", prev.Namespace,
+				"name", prev.Name)
+		}
+	}
+
+	return nil
 }
 
 func (r *CompositionTemplateReconciler) updateStatus(

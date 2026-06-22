@@ -19,6 +19,7 @@ package controller
 import (
 	"context"
 	"encoding/json"
+	"time"
 
 	. "github.com/onsi/ginkgo/v2"
 	. "github.com/onsi/gomega"
@@ -167,17 +168,16 @@ data:
 			Expect(
 				compositionTemplate.Status.ObservedGeneration,
 			).To(Equal(compositionTemplate.Generation))
-			Expect(
-				compositionTemplate.Status.Resources,
-			).To(Equal([]templatesv1alpha1.AppliedResource{
-				{
-					Template:   "resources[0]",
-					APIVersion: "v1",
-					Kind:       "ConfigMap",
-					Namespace:  namespace,
-					Name:       resourceName + "-settings",
-				},
-			}))
+			Expect(compositionTemplate.Status.Resources).To(HaveLen(1))
+			applied := compositionTemplate.Status.Resources[0]
+			Expect(applied.Template).To(Equal("resources[0]"))
+			Expect(applied.APIVersion).To(Equal("v1"))
+			Expect(applied.Kind).To(Equal("ConfigMap"))
+			Expect(applied.Namespace).To(Equal(namespace))
+			Expect(applied.Name).To(Equal(resourceName + "-settings"))
+			Expect(applied.ResourceApplied.Condition).To(Equal(templatesv1alpha1.ResourceConditionReady))
+			Expect(applied.ResourceApplied.LastAppliedHash).To(Equal("9eef0af4"))
+			Expect(applied.ResourceApplied.LastAppliedTime.Time).To(BeTemporally("~", time.Now(), time.Second))
 		})
 	})
 })

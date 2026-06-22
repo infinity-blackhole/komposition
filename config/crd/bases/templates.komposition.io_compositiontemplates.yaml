@@ -189,6 +189,31 @@ spec:
                     apiVersion:
                       description: APIVersion is the rendered object's API version.
                       type: string
+                    appliedStatus:
+                      description: Tracks whether this resource has been successfully
+                        applied.
+                      properties:
+                        condition:
+                          description: Condition is the latest condition for this
+                            resource during the most recent reconcile.
+                          type: string
+                        error:
+                          description: Error is the error message, if any, from the
+                            last reconcile of this resource.
+                          type: string
+                        lastAppliedHash:
+                          description: |-
+                            LastAppliedHash is a hash of the rendered template that was last applied.
+                            This can be used to compare what was applied vs. what should be applied.
+                          type: string
+                        lastAppliedTime:
+                          description: LastAppliedTime is the time the resource was
+                            last applied.
+                          format: date-time
+                          type: string
+                      required:
+                      - condition
+                      type: object
                     kind:
                       description: Kind is the rendered object's kind.
                       type: string
@@ -199,9 +224,18 @@ spec:
                       description: Namespace is the rendered object's namespace, when
                         namespaced.
                       type: string
+                    observedGeneration:
+                      description: Generation is the observed generation of the rendered
+                        object.
+                      format: int64
+                      type: integer
                     template:
                       description: Template is the resource template entry that produced
                         this object.
+                      type: string
+                    uid:
+                      description: UID is the rendered object's Kubernetes UID, set
+                        after successful apply.
                       type: string
                   required:
                   - apiVersion

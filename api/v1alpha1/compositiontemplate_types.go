@@ -120,7 +120,56 @@ type AppliedResource struct {
 
 	// Name is the rendered object's name.
 	Name string `json:"name"`
+
+	// UID is the rendered object's Kubernetes UID, set after successful apply.
+	// +optional
+	UID string `json:"uid,omitempty"`
+
+	// Generation is the observed generation of the rendered object.
+	// +optional
+	ObservedGeneration int64 `json:"observedGeneration,omitempty"`
+
+	// Tracks whether this resource has been successfully applied.
+	// +optional
+	ResourceApplied `json:"appliedStatus,omitempty"`
 }
+
+// ResourceApplied provides detailed per-resource apply status.
+type ResourceApplied struct {
+	// Condition is the latest condition for this resource during the most recent reconcile.
+	Condition ResourceCondition `json:"condition"`
+
+	// LastAppliedTime is the time the resource was last applied.
+	// +optional
+	LastAppliedTime metav1.Time `json:"lastAppliedTime,omitempty"`
+
+	// LastAppliedHash is a hash of the rendered template that was last applied.
+	// This can be used to compare what was applied vs. what should be applied.
+	// +optional
+	LastAppliedHash string `json:"lastAppliedHash,omitempty"`
+
+	// Error is the error message, if any, from the last reconcile of this resource.
+	Error string `json:"error,omitempty"`
+}
+
+// ResourceCondition describes the current state of a resource from a template.
+type ResourceCondition string
+
+const (
+	// ResourceConditionReady means the resource has been applied and no problems
+	// are known.
+	ResourceConditionReady ResourceCondition = "Ready"
+
+	// ResourceConditionProgressing means the resource is being reconciled.
+	ResourceConditionProgressing ResourceCondition = "Progressing"
+
+	// ResourceConditionDegraded means the resource failed to reconcile, or its
+	// current state is not the desired state.
+	ResourceConditionDegraded ResourceCondition = "Degraded"
+
+	// ResourceConditionPending means the resource has not yet been reconciled.
+	ResourceConditionPending ResourceCondition = "Pending"
+)
 
 // +kubebuilder:object:root=true
 // +kubebuilder:subresource:status

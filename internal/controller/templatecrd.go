@@ -130,9 +130,9 @@ func (r *CompositionTemplateReconciler) ensureTemplateCRD(
 			ObjectMeta: metav1.ObjectMeta{
 				Name: crdName,
 				Labels: map[string]string{
-					"app.kubernetes.io/managed-by":  "komposition",
-					"komposition.io/template-name":  ct.Name,
-					"komposition.io/template-uid":   string(ct.UID),
+					"app.kubernetes.io/managed-by": "komposition",
+					"komposition.io/template-name": ct.Name,
+					"komposition.io/template-uid":  string(ct.UID),
 				},
 				Annotations: map[string]string{
 					"komposition.io/template-namespace": ct.Namespace,
