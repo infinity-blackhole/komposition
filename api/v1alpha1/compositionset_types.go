@@ -23,27 +23,27 @@ import (
 
 // CompositionSetSpec defines the desired state of CompositionSet.
 type CompositionSetSpec struct {
-	// Templates references CompositionTemplates to render.
+	// Templates is the list of CompositionTemplate specs managed by this set.
+	// Each entry is created as a CompositionTemplate resource owned by the set.
 	// +kubebuilder:validation:MinItems=1
-	Templates []CompositionSetTemplate `json:"templates"`
+	Templates []CompositionSetTemplateEntry `json:"templates"`
 
 	// Parameters are shared across all templates in the set.
+	// These are available to all template engines as the top-level params.
 	// +optional
 	// +kubebuilder:pruning:PreserveUnknownFields
 	Parameters *runtime.RawExtension `json:"parameters,omitempty"`
 }
 
-// CompositionSetTemplate references a single CompositionTemplate with optional overrides.
-type CompositionSetTemplate struct {
-	// Name is the name of the CompositionTemplate to reference.
+// CompositionSetTemplateEntry defines a single CompositionTemplate to create.
+type CompositionSetTemplateEntry struct {
+	// Name is the name of the CompositionTemplate resource to create.
 	// +kubebuilder:validation:MinLength=1
 	Name string `json:"name"`
 
-	// Parameters override the template's default parameters.
-	// These are merged with the CompositionSet's shared parameters.
-	// +optional
-	// +kubebuilder:pruning:PreserveUnknownFields
-	Parameters *runtime.RawExtension `json:"parameters,omitempty"`
+	// CompositionTemplateSpec is the spec of the CompositionTemplate to create.
+	// This is a full CompositionTemplateSpec, not a reference.
+	CompositionTemplateSpec `json:",inline"`
 }
 
 // CompositionSetStatus defines the observed state of CompositionSet.
@@ -76,24 +76,24 @@ type CompositionSetTemplateStatus struct {
 
 	// Condition is the latest condition for this template.
 	// +optional
-	Condition CompositionTemplateCondition `json:"condition,omitempty"`
+	Condition CompositionSetTemplateCondition `json:"condition,omitempty"`
 }
 
-// CompositionTemplateCondition describes the state of a template in a set.
-type CompositionTemplateCondition string
+// CompositionSetTemplateCondition describes the state of a template in a set.
+type CompositionSetTemplateCondition string
 
 const (
-	// CompositionTemplateConditionReady means the template was created successfully.
-	CompositionTemplateConditionReady CompositionTemplateCondition = "Ready"
+	// CompositionSetTemplateConditionReady means the template was created successfully.
+	CompositionSetTemplateConditionReady CompositionSetTemplateCondition = "Ready"
 
-	// CompositionTemplateConditionError means the template failed to be created.
-	CompositionTemplateConditionError CompositionTemplateCondition = "Error"
+	// CompositionSetTemplateConditionError means the template failed to be created.
+	CompositionSetTemplateConditionError CompositionSetTemplateCondition = "Error"
 )
 
 // +kubebuilder:object:root=true
 // +kubebuilder:subresource:status
 
-// CompositionSet is the Schema for the compositionssets API.
+// CompositionSet is the Schema for the compositionsets API.
 type CompositionSet struct {
 	metav1.TypeMeta   `json:",inline"`
 	metav1.ObjectMeta `json:"metadata,omitempty"`

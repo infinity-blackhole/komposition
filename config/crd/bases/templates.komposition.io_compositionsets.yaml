@@ -17,7 +17,7 @@ spec:
   - name: v1alpha1
     schema:
       openAPIV3Schema:
-        description: CompositionSet is the Schema for the compositionssets API.
+        description: CompositionSet is the Schema for the compositionsets API.
         properties:
           apiVersion:
             description: |-
@@ -40,28 +40,125 @@ spec:
             description: CompositionSetSpec defines the desired state of CompositionSet.
             properties:
               parameters:
-                description: Parameters are shared across all templates in the set.
+                description: |-
+                  Parameters are shared across all templates in the set.
+                  These are available to all template engines as the top-level params.
                 type: object
                 x-kubernetes-preserve-unknown-fields: true
               templates:
-                description: Templates references CompositionTemplates to render.
+                description: |-
+                  Templates is the list of CompositionTemplate specs managed by this set.
+                  Each entry is created as a CompositionTemplate resource owned by the set.
                 items:
-                  description: CompositionSetTemplate references a single CompositionTemplate
-                    with optional overrides.
+                  description: CompositionSetTemplateEntry defines a single CompositionTemplate
+                    to create.
                   properties:
+                    crd:
+                      description: CRD declares the kind and parameter schema associated
+                        with this template.
+                      properties:
+                        spec:
+                          description: Spec describes the generated template-facing
+                            kind.
+                          properties:
+                            names:
+                              description: Names declares the Kubernetes kind represented
+                                by this template.
+                              properties:
+                                kind:
+                                  description: Kind is the CamelCase kind represented
+                                    by this template.
+                                  minLength: 1
+                                  type: string
+                              required:
+                              - kind
+                              type: object
+                            validation:
+                              description: Validation declares the OpenAPI schema
+                                for parameters.
+                              properties:
+                                cel:
+                                  description: |-
+                                    CEL expressions that validate the template parameters.
+                                    Each expression is evaluated against the parameters.
+                                    If any expression fails, the CompositionTemplate is rejected.
+                                  items:
+                                    description: CompositionTemplateCEL defines a
+                                      CEL validation expression.
+                                    properties:
+                                      expression:
+                                        description: |-
+                                          Expression is the CEL expression to evaluate.
+                                          Must return a boolean. The expression has access to:
+                                            - `params`: the template parameters (map<string, dynamic>)
+                                        minLength: 1
+                                        type: string
+                                      message:
+                                        description: Message is the error message
+                                          returned when the expression fails.
+                                        type: string
+                                    required:
+                                    - expression
+                                    type: object
+                                  type: array
+                                  x-kubernetes-list-map-keys:
+                                  - expression
+                                  x-kubernetes-list-type: map
+                                openAPIV3Schema:
+                                  description: OpenAPIV3Schema is the schema for the
+                                    parameters field.
+                                  type: object
+                                  x-kubernetes-preserve-unknown-fields: true
+                              type: object
+                          required:
+                          - names
+                          type: object
+                      required:
+                      - spec
+                      type: object
                     name:
-                      description: Name is the name of the CompositionTemplate to
-                        reference.
+                      description: Name is the name of the CompositionTemplate resource
+                        to create.
                       minLength: 1
                       type: string
-                    parameters:
-                      description: |-
-                        Parameters override the template's default parameters.
-                        These are merged with the CompositionSet's shared parameters.
-                      type: object
-                      x-kubernetes-preserve-unknown-fields: true
+                    resources:
+                      description: Resources contains Kubernetes manifest templates
+                        evaluated by the controller.
+                      items:
+                        description: CompositionTemplateResource defines one rendered
+                          Kubernetes resource template.
+                        properties:
+                          engine:
+                            description: Engine identifies the template language.
+                            minLength: 1
+                            type: string
+                          source:
+                            description: Source contains the template source for this
+                              code entry.
+                            properties:
+                              template:
+                                description: |-
+                                  Template is a YAML or JSON Kubernetes manifest rendered with Go text/template.
+                                  The template data includes Name, Namespace, Labels, Annotations, and TemplateKind.
+                                minLength: 1
+                                type: string
+                              version:
+                                description: Version identifies the source format
+                                  version.
+                                type: string
+                            required:
+                            - template
+                            type: object
+                        required:
+                        - engine
+                        - source
+                        type: object
+                      minItems: 1
+                      type: array
                   required:
+                  - crd
                   - name
+                  - resources
                   type: object
                 minItems: 1
                 type: array

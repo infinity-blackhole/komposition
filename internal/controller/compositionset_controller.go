@@ -19,6 +19,7 @@ package controller
 import (
 	"context"
 	"fmt"
+	"time"
 
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 	"k8s.io/apimachinery/pkg/runtime"
@@ -28,6 +29,7 @@ import (
 	"sigs.k8s.io/controller-runtime/pkg/log"
 
 	templatesv1alpha1 "github.com/infinity-blackhole/komposition/api/v1alpha1"
+	"github.com/infinity-blackhole/komposition/internal/metrics"
 )
 
 // CompositionSetReconciler reconciles a CompositionSet object.
@@ -46,6 +48,7 @@ func (r *CompositionSetReconciler) Reconcile(
 	req ctrl.Request,
 ) (ctrl.Result, error) {
 	logger := log.FromContext(ctx)
+	startTime := time.Now()
 
 	compositionSet := &templatesv1alpha1.CompositionSet{}
 	if err := r.Get(ctx, req.NamespacedName, compositionSet); err != nil {
@@ -59,8 +62,8 @@ func (r *CompositionSetReconciler) Reconcile(
 	var applyErr error
 	var createdTemplates []templatesv1alpha1.CompositionSetTemplateStatus
 
-	for _, templateRef := range compositionSet.Spec.Templates {
-		templateName := fmt.Sprintf("%s-%s", compositionSet.Name, templateRef.Name)
+	for _, entry := range compositionSet.Spec.Templates {
+		templateName := fmt.Sprintf("%s-%s", compositionSet.Name, entry.Name)
 
 		existing := &templatesv1alpha1.CompositionTemplate{}
 		err := r.Get(ctx, types.NamespacedName{
@@ -69,7 +72,6 @@ func (r *CompositionSetReconciler) Reconcile(
 		}, existing)
 
 		if err == nil {
-			// Template already exists — verify it's owned by this set.
 			logger.Info("CompositionTemplate already exists",
 				"template", templateName,
 				"compositionSet", compositionSet.Name,
@@ -77,15 +79,18 @@ func (r *CompositionSetReconciler) Reconcile(
 			createdTemplates = append(createdTemplates, templatesv1alpha1.CompositionSetTemplateStatus{
 				Name:      templateName,
 				UID:       string(existing.UID),
-				Condition: templatesv1alpha1.CompositionTemplateConditionReady,
+				Condition: templatesv1alpha1.CompositionSetTemplateConditionReady,
 			})
 			continue
 		}
 
-		// Create a new CompositionTemplate for this entry.
-		parameters := templateRef.Parameters
-		if parameters == nil {
-			parameters = compositionSet.Spec.Parameters
+		if client.IgnoreNotFound(err) != nil {
+			applyErr = fmt.Errorf("get template %q: %w", templateName, err)
+			createdTemplates = append(createdTemplates, templatesv1alpha1.CompositionSetTemplateStatus{
+				Name:      templateName,
+				Condition: templatesv1alpha1.CompositionSetTemplateConditionError,
+			})
+			break
 		}
 
 		ct := &templatesv1alpha1.CompositionTemplate{
@@ -93,26 +98,18 @@ func (r *CompositionSetReconciler) Reconcile(
 				Name:      templateName,
 				Namespace: compositionSet.Namespace,
 				Labels: map[string]string{
+					"app.kubernetes.io/managed-by":  "komposition",
 					"komposition.io/compositionset": compositionSet.Name,
 				},
 			},
-			Spec: templatesv1alpha1.CompositionTemplateSpec{
-				Resources: []templatesv1alpha1.CompositionTemplateResource{
-					{
-						Engine: "gotemplate",
-						Source: templatesv1alpha1.CompositionTemplateSource{
-							Template: placeholderTemplate(templateName),
-						},
-					},
-				},
-			},
+			Spec: entry.CompositionTemplateSpec,
 		}
 
 		if err := ctrl.SetControllerReference(compositionSet, ct, r.Scheme); err != nil {
 			applyErr = fmt.Errorf("set owner reference on template %q: %w", templateName, err)
 			createdTemplates = append(createdTemplates, templatesv1alpha1.CompositionSetTemplateStatus{
 				Name:      templateName,
-				Condition: templatesv1alpha1.CompositionTemplateConditionError,
+				Condition: templatesv1alpha1.CompositionSetTemplateConditionError,
 			})
 			break
 		}
@@ -121,19 +118,19 @@ func (r *CompositionSetReconciler) Reconcile(
 			applyErr = fmt.Errorf("create template %q: %w", templateName, err)
 			createdTemplates = append(createdTemplates, templatesv1alpha1.CompositionSetTemplateStatus{
 				Name:      templateName,
-				Condition: templatesv1alpha1.CompositionTemplateConditionError,
+				Condition: templatesv1alpha1.CompositionSetTemplateConditionError,
 			})
 			break
 		}
 
-		logger.Info("created CompositionTemplate",
+		logger.Info("Created CompositionTemplate",
 			"template", templateName,
 			"compositionSet", compositionSet.Name,
 		)
 		createdTemplates = append(createdTemplates, templatesv1alpha1.CompositionSetTemplateStatus{
 			Name:      templateName,
 			UID:       string(ct.UID),
-			Condition: templatesv1alpha1.CompositionTemplateConditionReady,
+			Condition: templatesv1alpha1.CompositionSetTemplateConditionReady,
 		})
 	}
 
@@ -154,6 +151,15 @@ func (r *CompositionSetReconciler) Reconcile(
 		)
 	}
 
+	duration := time.Since(startTime).Seconds()
+	result := "success"
+	if applyErr != nil {
+		result = "error"
+		metrics.ReconcileErrors.WithLabelValues("compositionset", compositionSet.Name).Inc()
+	}
+	metrics.ReconcileDuration.WithLabelValues(result).Observe(duration)
+	metrics.ReconcileTotal.WithLabelValues(result, compositionSet.Name, compositionSet.Namespace).Inc()
+
 	if err := r.Status().Update(ctx, compositionSet); err != nil {
 		if applyErr != nil {
 			return ctrl.Result{}, fmt.Errorf("%w; additionally failed to update status: %v", applyErr, err)
@@ -171,21 +177,6 @@ func (r *CompositionSetReconciler) SetupWithManager(mgr ctrl.Manager) error {
 		Owns(&templatesv1alpha1.CompositionTemplate{}).
 		Named("compositionset").
 		Complete(r)
-}
-
-func placeholderTemplate(name string) string {
-	return fmt.Sprintf(`# Generated by CompositionSet
-# Replace this with your template content.
-# Parameters are available as .Name, .Namespace, .Labels, .Annotations, .TemplateKind
-apiVersion: v1
-kind: ConfigMap
-metadata:
-  name: %s-generated
-  labels:
-    generated-by: komposition
-data:
-  placeholder: "true"
-`, name)
 }
 
 func updateSetCondition(
